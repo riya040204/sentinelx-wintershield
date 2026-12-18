@@ -1,0 +1,25 @@
+name: Financial Fraud Agent Tests
+
+on:
+  push:
+    branches:
+      - feature/agent-2-financial-fraud
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Financial Fraud Agent Tests
+        run: python -m unittest discover -s backend/tests -v
