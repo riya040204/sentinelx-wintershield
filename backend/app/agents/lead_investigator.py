@@ -20,17 +20,34 @@ class LeadInvestigator:
         valid_evidence_ids: set[str]
     ) -> InvestigationReport:
 
-        # Validate all specialist agents are present
+        # Validate specialist agent results
         required_agents = set(self.WEIGHTS.keys())
 
-        received_agents = {
+        received_agents = [
             result.agent for result in agent_results
-        }
+        ]
 
-        if received_agents != required_agents:
+        # Reject duplicate specialist results
+        if len(received_agents) != len(set(received_agents)):
+            raise ValueError(
+                "Duplicate specialist agent results are not allowed"
+            )
+
+        # Ensure all required specialists are present
+        if set(received_agents) != required_agents:
             raise ValueError(
                 "All three specialist agent results are required"
             )
+
+        # Only financial analyst can report financial exposure
+        for result in agent_results:
+            if (
+                result.agent != "financial_analyst"
+                and result.potentially_exposed_amount != 0
+            ):
+                raise ValueError(
+                    "Only the financial analyst can report financial exposure"
+                )
 
         # Validate incident consistency
         if any(
@@ -80,24 +97,21 @@ class LeadInvestigator:
             severity = "LOW"
 
         # Financial exposure from financial agent only
-        financial_exposure = max(
+        financial_exposure = next(
             (
                 result.potentially_exposed_amount
                 for result in agent_results
                 if result.agent == "financial_analyst"
             ),
-            default=0
+            0
         )
 
-        # Combine recommended actions
-        recommendations = []
-
-        for result in agent_results:
-            recommendations.extend(
-                result.recommended_actions
-            )
-
-        recommendations = list(dict.fromkeys(recommendations))
+        # Combine recommended actions without duplicates
+        recommendations = list(dict.fromkeys(
+            action
+            for result in agent_results
+            for action in result.recommended_actions
+        ))
 
         # Generate investigation summary
         if overall_score >= 60 and observations:
