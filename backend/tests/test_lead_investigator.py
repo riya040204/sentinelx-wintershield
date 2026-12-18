@@ -1,4 +1,6 @@
 
+import pytest
+
 from app.agents.schemas import AgentResult, AgentFinding
 from app.agents.lead_investigator import LeadInvestigator
 
@@ -82,3 +84,39 @@ def test_missing_agent_is_rejected():
         assert False, "Expected ValueError"
     except ValueError:
         assert True
+
+
+def test_duplicate_agent_is_rejected():
+    investigator = LeadInvestigator()
+
+    results = [
+        make_result("cyber_analyst", 90),
+        make_result("cyber_analyst", 80),
+        make_result("financial_analyst", 90, 12500),
+        make_result("graph_analyst", 90),
+    ]
+
+    with pytest.raises(ValueError, match="Duplicate"):
+        investigator.investigate(
+            incident_id="SX-001",
+            agent_results=results,
+            valid_evidence_ids={"EV-001"},
+        )
+
+
+def test_non_financial_agent_cannot_report_exposure():
+    investigator = LeadInvestigator()
+
+    results = [
+        make_result("cyber_analyst", 90, 50000),
+        make_result("financial_analyst", 90, 12500),
+        make_result("graph_analyst", 90),
+    ]
+
+    with pytest.raises(ValueError, match="financial exposure"):
+        investigator.investigate(
+            incident_id="SX-001",
+            agent_results=results,
+            valid_evidence_ids={"EV-001"},
+        )
+
