@@ -3,17 +3,19 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.agents.schemas import AgentResult, InvestigationReport
+from app.models.evidence import EvidenceRecord
 from app.services.investigation_service import InvestigationService
 
-router = APIRouter(prefix="/api/v1/investigations", tags=["Investigations"])
-
-service = InvestigationService()
+router = APIRouter(
+    prefix="/api/v1/investigations",
+    tags=["Investigations"]
+)
 
 
 class InvestigationRequest(BaseModel):
     incident_id: str
     agent_results: list[AgentResult]
-    valid_evidence_ids: set[str] = Field(default_factory=set)
+    evidence_records: list[EvidenceRecord] = Field(default_factory=list)
 
 
 @router.post("/{incident_id}", response_model=InvestigationReport)
@@ -27,11 +29,18 @@ def create_investigation(
             detail="Incident ID mismatch",
         )
 
+    # Use a fresh registry for each request to prevent
+    # evidence from leaking between investigations.
+    service = InvestigationService()
+
     try:
+        for record in request.evidence_records:
+            service.add_evidence(record)
+
         return service.run_investigation(
             incident_id=request.incident_id,
             agent_results=request.agent_results,
-            valid_evidence_ids=request.valid_evidence_ids,
         )
+
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
