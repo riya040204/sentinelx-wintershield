@@ -1,4 +1,3 @@
-```python
 import unittest
 
 from backend.agents.financial_fraud_agent import FinancialFraudAgent
@@ -178,4 +177,4 @@ class TestFinancialFraudAgent(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-```
+
