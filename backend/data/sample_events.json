@@ -1,0 +1,68 @@
+﻿[
+  {
+    "event_id": "EV-101",
+    "incident_id": "SX-001",
+    "event_type": "login",
+    "timestamp": "2026-12-18T10:00:00Z",
+    "user_id": "ORG-104",
+    "device_id": "DEV-22",
+    "ip_address": "192.0.2.10",
+    "suspicious": true,
+    "metadata": {
+      "source": "synthetic-demo"
+    }
+  },
+  {
+    "event_id": "EV-105",
+    "incident_id": "SX-001",
+    "event_type": "login",
+    "timestamp": "2026-12-18T10:05:00Z",
+    "user_id": "ORG-205",
+    "device_id": "DEV-22",
+    "ip_address": "192.0.2.10",
+    "suspicious": true,
+    "metadata": {
+      "source": "synthetic-demo"
+    }
+  },
+  {
+    "event_id": "EV-109",
+    "incident_id": "SX-001",
+    "event_type": "cloud_access",
+    "timestamp": "2026-12-18T10:10:00Z",
+    "user_id": "ORG-104",
+    "cloud_resource_id": "RES-51",
+    "ip_address": "192.0.2.10",
+    "suspicious": true,
+    "metadata": {
+      "source": "synthetic-demo"
+    }
+  },
+  {
+    "event_id": "EV-112",
+    "incident_id": "SX-001",
+    "event_type": "transaction",
+    "timestamp": "2026-12-18T10:15:00Z",
+    "user_id": "ORG-205",
+    "transaction_id": "TX-9001",
+    "suspicious": true,
+    "metadata": {
+      "amount": 750,
+      "currency": "USD",
+      "source": "synthetic-demo"
+    }
+  },
+  {
+    "event_id": "EV-118",
+    "incident_id": "SX-001",
+    "event_type": "login",
+    "timestamp": "2026-12-18T11:00:00Z",
+    "user_id": "ORG-309",
+    "device_id": "DEV-77",
+    "ip_address": "192.0.2.44",
+    "suspicious": false,
+    "metadata": {
+      "source": "synthetic-demo"
+    }
+  }
+]
