@@ -7,7 +7,13 @@ from app.agents.lead_investigator import LeadInvestigator
 from app.models.evidence import EvidenceRecord
 from app.services.evidence_registry import EvidenceRegistry
 from app.services.graph_service import incident_analysis
-from agents.financial_fraud_agent import FinancialFraudAgent
+
+# Support both `python -m uvicorn app.main:app` run from backend/ and
+# `from backend...` imports used by tests/tooling.
+try:
+    from agents.financial_fraud_agent import FinancialFraudAgent
+except ModuleNotFoundError:  # pragma: no cover - import-path fallback
+    from backend.agents.financial_fraud_agent import FinancialFraudAgent
 
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"

@@ -1,4 +1,4 @@
-﻿from typing import Optional
+from typing import Optional
 from pydantic import BaseModel, Field
 
 class EventRecord(BaseModel):
@@ -12,8 +12,15 @@ class EventRecord(BaseModel):
     cloud_resource_id: Optional[str] = None
     transaction_id: Optional[str] = None
     recipient_id: Optional[str] = None
+    donor_id: Optional[str] = None
+    campaign_id: Optional[str] = None
+    amount: Optional[float] = None
+    currency: Optional[str] = None
+    status: Optional[str] = None
     suspicious: bool = False
+    source: Optional[str] = None
     metadata: dict = Field(default_factory=dict)
 
 class RebuildRequest(BaseModel):
-    events: list[EventRecord]
+    events: list[EventRecord] = Field(default_factory=list)
+    transactions: list[dict] = Field(default_factory=list)
