@@ -8,17 +8,50 @@ import {
   type Investigation,
 } from "./api";
 import { lazy, Suspense } from "react";
+import Relief from "./components/Relief";
 const AttackGraph = lazy(() => import("./components/AttackGraph"));
+
+import {
+  LayoutDashboard,
+  Snowflake,
+  ScanSearch,
+  ShieldAlert,
+  ChartNoAxesCombined,
+  Network,
+  Vault,
+  ShieldCheck,
+  ScrollText,
+  Menu,
+  X,
+  RefreshCw,
+  Play,
+  Layers3,
+} from "lucide-react";
+import Dashboard from "./components/Dashboard";
+import { req } from "./api";
+import "@fontsource-variable/inter/index.css";
 
 const views = {
   command: "Command Center",
+  incidents: "Winter Relief Campaigns",
+  investigation: "Investigations",
   security: "Security Events",
   financial: "Financial Monitoring",
-  graph: "Attack Graph",
-  incidents: "Incident Management",
-  investigation: "Investigation Center",
+  graph: "Entity Graph",
+  evidence: "Evidence Vault",
   response: "Response Center",
-  evidence: "Evidence & Audit",
+  audit: "Reports and Audit",
+};
+const navIcons = {
+  command: LayoutDashboard,
+  incidents: Snowflake,
+  investigation: ScanSearch,
+  security: ShieldAlert,
+  financial: ChartNoAxesCombined,
+  graph: Network,
+  evidence: Vault,
+  response: ShieldCheck,
+  audit: ScrollText,
 };
 const agents = {
   cyber: "Cyber Threat Analyst",
@@ -64,7 +97,7 @@ async function loadCase(id: string) {
     ...audit,
   };
 }
-function Graph({ id }: { id: string }) {
+function Graph({ id, compact = false }: { id: string; compact?: boolean }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof fetchGraph>>>();
   const [selection, select] = useState<GraphNode | GraphEdge>();
   const [error, setError] = useState("");
@@ -90,10 +123,11 @@ function Graph({ id }: { id: string }) {
   }, [id]);
   if (!data) return <p>{error || "Loading graph…"}</p>;
   return (
-    <section className="attack-graph">
+    <section className={compact ? "compact-graph" : "attack-graph"}>
       <Suspense fallback="Loading graph…">
         <AttackGraph
           graph={data[0]}
+          compact={compact}
           selectedNodeId={selection?.id}
           onNodeSelect={select}
           onEdgeSelect={select}
@@ -101,22 +135,42 @@ function Graph({ id }: { id: string }) {
       </Suspense>
       {selection && (
         <div data-testid="graph-node-detail">
-          <Details value={selection} />
+          <strong>
+            {"relationship" in selection
+              ? selection.relationship
+              : selection.entity_id}
+          </strong>
+          <p>
+            Evidence ·{" "}
+            {selection.evidence_event_ids?.join(", ") ||
+              ("evidence_event_id" in selection &&
+                selection.evidence_event_id) ||
+              "No direct references"}
+          </p>
+          <details>
+            <summary>Record details</summary>
+            <Details value={selection} />
+          </details>
         </div>
       )}
-      {data[2].findings?.map((f, i) => (
-        <p key={i} data-testid={"graph-finding-" + i}>
-          {f.description}
-        </p>
-      ))}
-      <h3>Connections</h3>
-      <div data-testid="graph-connections">
-        <Details value={data[1]} />
-      </div>
-      <details>
-        <summary>Graph analysis and clusters</summary>
-        <Details value={data[2]} />
-      </details>
+      {!compact && (
+        <>
+          {" "}
+          {data[2].findings?.map((f, i) => (
+            <p key={i} data-testid={"graph-finding-" + i}>
+              {f.description}
+            </p>
+          ))}
+          <h3>Connections</h3>
+          <div data-testid="graph-connections">
+            <Details value={data[1]} />
+          </div>
+          <details>
+            <summary>Graph analysis and clusters</summary>
+            <Details value={data[2]} />
+          </details>
+        </>
+      )}
     </section>
   );
 }
@@ -208,7 +262,28 @@ function field(
 }
 
 export default function App() {
-  const [view, go] = useState<View>("command");
+  const [view, setView] = useState<View>("command");
+  const [expanded, setExpanded] = useState(false);
+  const [campaign, setCampaign] = useState("");
+  function go(v: View, anchor?: string) {
+    setExpanded(false);
+    setView(v);
+    review(undefined);
+    window.scrollTo(0, 0);
+    if (anchor)
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>('[data-testid="' + anchor + '"]')
+          ?.scrollIntoView({ block: "start" }),
+      );
+  }
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
   const [cases, setCases] = useState<IncidentSummary[]>([]);
   const [data, setData] = useState<Awaited<ReturnType<typeof loadCase>>>();
   const [health, setHealth] = useState("Connecting");
@@ -228,7 +303,36 @@ export default function App() {
       latest.source_revision != null &&
       data?.incident.source_revision != null &&
       latest.source_revision !== data.incident.source_revision);
-  const report = latest?.report;
+  useEffect(() => {
+    let active = true;
+    setCampaign("");
+    if (id)
+      req<{ plan: { campaign: string; organization: string } | null }>(
+        "/api/v1/incidents/" + encodeURIComponent(id) + "/relief",
+      )
+        .then(({ plan }) => {
+          if (active && plan)
+            setCampaign(plan.organization + " / " + plan.campaign);
+        })
+        .catch(() => {
+          if (active) setCampaign("Campaign unavailable");
+        });
+    return () => {
+      active = false;
+    };
+  }, [data, id]);
+  const relief = data ? (
+    <Relief
+      key={id}
+      id={id}
+      run={latest}
+      transactions={data.transactions}
+      actions={data.response_actions}
+      review={() => go("response")}
+      onCampaign={setCampaign}
+      vaultOnly={view === "evidence"}
+    />
+  ) : null;
   async function refresh(selected = id, action?: () => Promise<string | void>) {
     const ticket = ++version.current;
     setBusy(true);
@@ -340,55 +444,121 @@ export default function App() {
   );
   return (
     <main className="layout">
-      <header className="header">
-        <h1>SENTINELX WinterShield</h1>
-        <div className="header-actions">
-          <span className="pill synthetic" data-testid="health-status">
-            API · {health}
+      <aside className={expanded ? "rail expanded" : "rail"} id="navigation">
+        <div className="brand">
+          <span>
+            <ShieldCheck size={25} />
           </span>
-          <button disabled={busy} onClick={() => refresh()}>
-            Refresh
-          </button>
+          <h1>
+            SENTINELX <small>WinterShield</small>
+          </h1>
           <button
-            disabled={busy}
-            data-testid="demo-init"
-            onClick={() =>
-              refresh(id, async () => {
-                const demo = await api.initializeDemo();
-                setNotice(demo.note || demo.title);
-                go("command");
-                return demo.incident_id;
-              })
-            }
+            className="mobile"
+            aria-label="Close navigation"
+            onClick={() => setExpanded(false)}
           >
-            Load HopeWinter demo
+            <X />
           </button>
         </div>
-      </header>
-      <nav className="view-nav">
-        {(Object.keys(views) as View[]).map((v) => (
-          <button
-            key={v}
-            className={"nav-button " + (v === view ? "active" : "")}
-            data-testid={"nav-" + v}
-            onClick={() => go(v)}
-          >
-            {views[v]}
-          </button>
-        ))}
-      </nav>
-      <div className="top-bar">
-        <strong data-testid="selected-incident">
-          {id || "No incident selected"}
-        </strong>
-        {selector}
-        <span
-          data-testid="latest-status"
-          className={"pill status-" + latest?.status}
+        <nav aria-label="Workspace">
+          {(Object.keys(views) as View[]).map((v) => {
+            const Icon = navIcons[v];
+            return (
+              <div key={v}>
+                {v === "command" && <h4>Workspace</h4>}
+                {v === "investigation" && <h4>Investigation</h4>}
+                {v === "evidence" && <h4>Operations</h4>}
+                <button
+                  aria-current={view === v ? "page" : undefined}
+                  className={"nav-button " + (v === view ? "active" : "")}
+                  data-testid={"nav-" + v}
+                  onClick={() => go(v)}
+                >
+                  <Icon size={17} />
+                  {views[v]}
+                </button>
+              </div>
+            );
+          })}
+        </nav>
+        <div className="rail-foot">
+          <ShieldCheck size={17} />
+          Simulated responses
+        </div>
+      </aside>
+      {expanded && (
+        <button
+          className="shade"
+          aria-label="Dismiss navigation"
+          onClick={() => setExpanded(false)}
+        />
+      )}
+      <header className="bar">
+        <button
+          className="mobile"
+          aria-controls="navigation"
+          aria-expanded={expanded}
+          aria-label="Open navigation"
+          onClick={() => setExpanded(true)}
         >
+          <Menu />
+        </button>
+        <div className="campaign">
+          <Layers3 size={18} />
+          <div>
+            <small>
+              <span className="mobile-brand">SENTINELX WinterShield</span>
+              <span className="desktop-label">Active campaign</span>
+            </small>
+            <b>{campaign || data?.incident.title || "Select an incident"}</b>
+          </div>
+        </div>
+        <span
+          className="connection"
+          data-online={health === "healthy"}
+          data-testid="health-status"
+        >
+          API {health}
+        </span>
+        <span className="sr" data-testid="selected-incident">
+          {id || "No incident selected"}
+        </span>
+        {selector}
+        <span className="sr" data-testid="latest-status">
           {latest?.status || "No investigation"}
         </span>
-        {busy && <span data-testid="loading-indicator">Loading…</span>}
+        {busy && (
+          <span role="status" data-testid="loading-indicator">
+            Loading…
+          </span>
+        )}
+        <button
+          aria-label="Refresh"
+          title="Refresh"
+          disabled={busy}
+          onClick={() => refresh()}
+        >
+          <RefreshCw size={16} />
+        </button>
+      </header>
+      <div className="page-title">
+        <h2>{views[view]}</h2>
+        <button
+          className="primary"
+          disabled={busy}
+          data-testid="demo-init"
+          onClick={() =>
+            refresh(id, async () => {
+              const demo = await api.initializeDemo();
+              setNotice(demo.note || demo.title);
+              go("command");
+              return demo.incident_id;
+            })
+          }
+        >
+          <Play size={14} />
+          Load HopeWinter demo
+        </button>
       </div>
       {error && (
         <div className="error" role="alert" data-testid="error-banner">
@@ -407,10 +577,10 @@ export default function App() {
         </div>
       )}
       <section data-testid={"view-" + view}>
-        <h2>{views[view]}</h2>
+        {view === "incidents" && relief}
         {!data && !busy && (
           <p className="empty">
-            Create an incident in Incident Management or load the synthetic
+            Create an incident in Winter Relief Campaigns or load the synthetic
             HopeWinter demo.
           </p>
         )}
@@ -460,62 +630,39 @@ export default function App() {
           </>
         )}
         {data && view === "command" && (
-          <div className="command-center">
-            <div>
-              <h3>{data.incident.title || id}</h3>
-              {data.counts.events} events · {data.counts.transactions}{" "}
-              transactions · {data.counts.evidence} evidence records
-            </div>
-            <div className="risk-summary">
-              <RiskBadge
-                severity={report?.severity}
-                risk={report?.overall_risk_score}
-              />
-            </div>
-            <article className="case-narrative item">
-              <h3>Case summary</h3>
-              {report?.summary || latest?.error || "Awaiting investigation"}
-              <p>{report?.potential_attack_pattern}</p>
-            </article>
-            <article className="item">
-              <h3>Financial exposure</h3>
-              {report?.financial_exposure ?? "Unknown"}{" "}
-              {report?.financial_exposure_currency}
-              <p>{report?.financial_exposure_note}</p>
-            </article>
-            <article className="specialist-digest item">
-              <h3>Specialist findings</h3>
-              {agentKeys.map((k) => (
-                <p key={k}>
-                  {agents[k]} ·{" "}
-                  {latest?.specialist_results?.[k]?.findings?.length ?? 0}
-                </p>
-              ))}
-            </article>
-            <article className="pending-approvals item">
-              <h3>Pending approvals</h3>
-              {
-                data.response_actions.filter(
-                  (a) =>
-                    a.status === "pending" &&
-                    a.investigation_id === latest?.investigation_id &&
-                    !stale,
-                ).length
-              }{" "}
-              simulated actions
-            </article>
-            <div className="nav-actions">
-              <button
-                data-testid="goto-investigation"
-                onClick={() => go("investigation")}
-              >
-                View investigation
-              </button>
-              <button data-testid="goto-graph" onClick={() => go("graph")}>
-                Explore graph
-              </button>
-            </div>
-          </div>
+          <Dashboard
+            run={latest}
+            stale={!!stale}
+            events={data.counts.events}
+            transactions={data.counts.transactions}
+            pending={
+              stale
+                ? 0
+                : data.response_actions.filter(
+                    (a) =>
+                      a.investigation_id === latest?.investigation_id &&
+                      a.status === "pending",
+                  ).length
+            }
+            evidence={data.evidence}
+            open={go}
+            inspect={(e) => {
+              inspect(e);
+              go("evidence", "evidence-detail");
+            }}
+            relief={relief}
+            graph={
+              data.counts.events || data.counts.transactions ? (
+                <Graph
+                  key={id + ":" + data.incident.updated_at}
+                  id={id}
+                  compact
+                />
+              ) : (
+                <p>Add events or transactions to explore connections.</p>
+              )
+            }
+          />
         )}
         {data && view === "security" && (
           <>
@@ -684,13 +831,15 @@ export default function App() {
             {!data.transactions.length && "No transactions yet."}
           </>
         )}
-        {data && view === "graph" && (
-          data.counts.events || data.counts.transactions ? (
+        {data &&
+          view === "graph" &&
+          (data.counts.events || data.counts.transactions ? (
             <Graph key={id + ":" + data.incident.updated_at} id={id} />
           ) : (
-            <p className="empty" data-testid="graph-empty">Add events or transactions to populate the graph.</p>
-          )
-        )}
+            <p className="empty" data-testid="graph-empty">
+              Add events or transactions to populate the graph.
+            </p>
+          ))}
         {data && view === "investigation" && (
           <>
             <p data-testid="investigation-status">
@@ -735,7 +884,11 @@ export default function App() {
         )}
         {data && view === "response" && (
           <>
-            <p>Simulated decisions only. Analyst approval required.</p>
+            <p>
+              Check supplier details and supporting evidence before scheduling
+              distributions. Decisions are simulated and require analyst
+              approval.
+            </p>
             <label>
               Analyst
               <input
@@ -805,6 +958,7 @@ export default function App() {
         )}
         {data && view === "evidence" && (
           <>
+            {relief}
             {evidence && (
               <div
                 className="evidence-detail-panel"
@@ -832,13 +986,29 @@ export default function App() {
                     <td>{e.source}</td>
                     <td>{e.description}</td>
                     <td>
-                      <button onClick={() => inspect(e)}>Inspect</button>
+                      <button
+                        onClick={() => {
+                          inspect(e);
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        Inspect
+                      </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!data.evidence.length && "No evidence yet."}
+          </>
+        )}
+        {data && view === "audit" && (
+          <>
+            <Report run={latest} />
+          </>
+        )}
+        {data && (view === "audit" || view === "evidence") && (
+          <>
             <h3>Audit trail</h3>
             <table className="audit-table" data-testid="audit-table">
               <tbody>
@@ -863,4 +1033,3 @@ export default function App() {
     </main>
   );
 }
-

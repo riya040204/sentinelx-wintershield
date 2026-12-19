@@ -2,7 +2,7 @@
 
 All records are explicitly synthetic. The seed only upserts one dedicated
 incident; it never deletes or modifies unrelated incident records. Response
-actions are simulated and recorded as analyst-approved in the audit trail.
+actions stay pending until an analyst reviews them.
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ TRANSACTIONS: list[dict[str, Any]] = [
 ]
 
 
-def initialize_hope_winter_demo(db: Database, actor: str = "analyst.demo") -> dict[str, Any]:
+def initialize_hope_winter_demo(db: Database) -> dict[str, Any]:
     """Create/refresh only the dedicated demo incident and run the real pipeline."""
     orch = Orchestrator(db)
     orch.ensure_incident(
@@ -122,6 +122,10 @@ def initialize_hope_winter_demo(db: Database, actor: str = "analyst.demo") -> di
             ),
         )
 
+    from app.relief import DEMO
+    with db.write_session() as conn:
+        conn.execute("INSERT OR IGNORE INTO relief_plans VALUES (?,?)", (INCIDENT_ID, DEMO.model_dump_json()))
+
     events_result = orch.ingest_events(
         INCIDENT_ID,
         [dict(event) for event in EVENTS],
@@ -140,23 +144,7 @@ def initialize_hope_winter_demo(db: Database, actor: str = "analyst.demo") -> di
         INCIDENT_ID, trigger="hope_winter_demo_initialize"
     )
 
-    approval = None
-    pending_actions = [a for a in db.list_response_actions(INCIDENT_ID) if a["status"] == "pending"]
-    if pending_actions:
-        try:
-            approval = db.decide_response_action(
-                pending_actions[0]["action_id"],
-                "approved",
-                actor=actor,
-                reason=(
-                    "Synthetic HopeWinter demonstration approval. Simulated only; "
-                    "no real-world payment, account, or cloud action was taken."
-                ),
-            )
-        except ValueError:
-            # The action may have become stale if data changed concurrently.
-            approval = None
-
+    # Loading a case must never make an analyst decision.
     latest = db.latest_investigation(INCIDENT_ID)
     report = latest.get("report") if latest else None
     specialist_results = latest.get("specialist_results") if latest else {}
@@ -183,7 +171,7 @@ def initialize_hope_winter_demo(db: Database, actor: str = "analyst.demo") -> di
             "financial_exposure_note": report.get("financial_exposure_note") if report else None,
         },
         "agent_finding_counts": finding_counts,
-        "approved_action": approval,
+        "approved_action": None,
         "response_actions_total": len(db.list_response_actions(INCIDENT_ID)),
         "audit_entries_total": len(db.list_audit_log(INCIDENT_ID)),
         "investigation_trigger_result": investigation_result["status"],

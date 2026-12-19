@@ -8,6 +8,7 @@ from app.api.graph_routes import router as graph_router
 from app.api.platform_routes import router as platform_router
 from app.api.routes import router as investigation_router
 from app.db import Database
+from app.relief import router as relief_router
 
 DB_PATH = os.getenv("SENTINELX_DB_PATH")
 db = Database(DB_PATH)
@@ -37,6 +38,7 @@ app.include_router(investigation_router)
 app.include_router(graph_router)
 app.include_router(automated_router)
 app.include_router(platform_router)
+app.include_router(relief_router)
 
 
 @app.get("/")

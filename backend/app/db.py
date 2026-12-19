@@ -58,6 +58,13 @@ class Database:
         with self.session() as conn:
             conn.executescript(
                 """
+                CREATE TABLE IF NOT EXISTS relief_plans (
+                    incident_id TEXT PRIMARY KEY, plan TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS relief_archives (
+                    incident_id TEXT, storage TEXT, object_key TEXT, saved TEXT,
+                    digest TEXT, payload BLOB, PRIMARY KEY(incident_id, storage)
+                );
                 CREATE TABLE IF NOT EXISTS incidents (
                     incident_id TEXT PRIMARY KEY,
                     title TEXT,

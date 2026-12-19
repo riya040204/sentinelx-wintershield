@@ -48,7 +48,7 @@ function detectBrowser(): string | undefined {
 
 const python = detectPython();
 const browserPath = detectBrowser();
-const dbPath = path.resolve(configDir, "e2e-data", "sentinelx-e2e.db");
+const dbPath = path.resolve(configDir, "e2e-data", `sentinelx-e2e-${Date.now()}.db`);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -72,17 +72,19 @@ export default defineConfig({
       cwd: "../backend",
       env: {
         SENTINELX_DB_PATH: dbPath,
+        SENTINELX_VAULT: "local",
         SENTINELX_GRAPH_ALLOW_SAMPLE_FALLBACK: "0",
       },
-      url: "http://127.0.0.1:8000/health",
-      reuseExistingServer: !process.env.CI,
+      url: "http://127.0.0.1:18000/health",
+      reuseExistingServer: false,
       timeout: 120_000,
     },
     {
       command: "npm run dev -- --host 127.0.0.1 --port 5173 --strictPort",
       cwd: ".",
+      env: { VITE_API_BASE: "http://127.0.0.1:18000" },
       url: "http://127.0.0.1:5173",
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
     },
   ],

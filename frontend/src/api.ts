@@ -2,7 +2,7 @@ const BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
 
 export type JsonRecord = Record<string, unknown>;
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
+export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
     ...init,
@@ -434,4 +434,3 @@ export const api = {
   graphClusters: (id: string) =>
     req<GraphClusters>(`/api/graph/${encodeURIComponent(id)}/clusters`),
 };
-

@@ -25,8 +25,13 @@ def test_hope_winter_demo_is_complete_idempotent_and_non_destructive(tmp_path):
     assert "not confirmed" in demo["investigation"]["financial_exposure_note"].lower()
     assert "not confirmed" in demo["note"].lower()
     assert all(count > 0 for count in demo["agent_finding_counts"].values())
-    assert demo["approved_action"]["status"] == "approved"
-    assert "SIMULATED" in demo["approved_action"]["outcome"]
+    assert demo["approved_action"] is None
+    actions = db.list_response_actions("HOPEWINTER-001")
+    assert actions and all(a["status"] == "pending" for a in actions)
+    decision = client.post(f"/api/v1/response-actions/{actions[0]['action_id']}/approve",
+                           json={"actor": "analyst.demo", "reason": "Reviewed synthetic evidence"})
+    assert decision.json()["action"]["status"] == "approved"
+    assert "SIMULATED" in decision.json()["action"]["outcome"]
 
     incident_ids = {incident["incident_id"] for incident in client.get("/api/v1/incidents").json()["incidents"]}
     assert {"UNRELATED-001", "HOPEWINTER-001"}.issubset(incident_ids)
@@ -34,6 +39,7 @@ def test_hope_winter_demo_is_complete_idempotent_and_non_destructive(tmp_path):
     # Re-running is idempotent: no extra incident or duplicate investigation.
     second = client.post("/api/v1/demo/hope-winter/initialize")
     assert second.status_code == 200
+    assert sum(a["status"] == "approved" for a in db.list_response_actions("HOPEWINTER-001")) == 1
     assert second.json()["investigation"]["investigation_id"] == demo["investigation"]["investigation_id"]
     assert {incident["incident_id"] for incident in client.get("/api/v1/incidents").json()["incidents"]} == incident_ids
 
