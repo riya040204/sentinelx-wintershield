@@ -18,6 +18,16 @@ WinterShield connects a distribution plan to four deterministic investigation ag
 
 Whole-unit estimates use decimal division rounded down. Planned spend is the sum of quantity times estimated price. The app warns about overspending. It withholds equivalents for stale or unfinished runs, missing estimates, or mismatched campaign IDs or currencies. It does no currency conversion. Intended headcount is a planning input.
 
+## Cloud Deployment
+
+SENTINELX WinterShield has been deployed on an Amazon EC2 instance for demonstration and evaluation.
+**Hosting:** Amazon Elastic Compute Cloud (EC2)  
+**Deployment URL:** http://15.207.89.88/
+
+The EC2 instance hosts the application components. The project uses a local SQLite database for its demonstration workflow. The optional Amazon S3 evidence-storage adapter is separate and has not been verified against a live S3 deployment.
+
+This is a hackathon prototype using synthetic records and simulated analyst decisions. It is not intended for processing real donations, personal information, or financial transactions.
+
 ## Architecture
 
 ```mermaid
@@ -50,8 +60,8 @@ The archive index and integrity digest stay in SQLite in both modes. The storage
 
 Under `/api/v1/incidents/{incident_id}`, GET and PUT `/relief` read and update the plan and calculated assessment. POST `/archive` exports a snapshot and GET `/archive` retrieves the last snapshot for the active storage mode. See FastAPI `/docs` for the plan schema.
 
-
 ### Persistence and automation
+
 - One local SQLite database, overridable with `SENTINELX_DB_PATH`.
 - Incidents own incident-scoped `security_events` and `financial_transactions`; both are required before a four-agent investigation runs.
 - Writes use `BEGIN IMMEDIATE`; `incidents.source_revision` and `investigation_needed` track new data.
@@ -61,11 +71,13 @@ Under `/api/v1/incidents/{incident_id}`, GET and PUT `/relief` read and update t
 - The legacy `POST /api/v1/automated-investigations/{incident_id}` remains sample-backed for backward compatibility.
 
 ### Graph Intelligence
+
 - Graph nodes/edges are built from persisted incident records; each edge carries evidence IDs and timestamps.
 - Sample fallback is disabled by default; enable only with `SENTINELX_GRAPH_ALLOW_SAMPLE_FALLBACK=1`.
 - Relationships include shared IP/device, shared campaign/recipient, donors, payouts, and suspicious clusters. Cross-incident data is never mixed.
 
 ### Agent contracts
+
 - Agent detection logic and `AgentResult` / `InvestigationReport` schemas are preserved.
 - The orchestrator only adds an explicit currency and the “not confirmed loss” caveat to Agent 2’s exposure output; it does not recompute fraud findings.
 
